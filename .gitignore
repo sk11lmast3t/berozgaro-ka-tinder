@@ -1,0 +1,10 @@
+node_modules
+.DS_Store
+.env
+.env.local
+dist
+build
+coverage
+.vscode
+n8n/*.credentials.json
+n8n/workflow-with-credentials.json

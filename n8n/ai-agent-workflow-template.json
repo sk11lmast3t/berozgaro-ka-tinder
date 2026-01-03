@@ -1,0 +1,413 @@
+{
+    "name": "AI Agent Job Matching Workflow",
+    "nodes": [
+        {
+            "parameters": {
+                "rule": {
+                    "interval": [
+                        {
+                            "field": "minutes",
+                            "minutesInterval": 60
+                        }
+                    ]
+                }
+            },
+            "id": "trigger",
+            "name": "Every Hour",
+            "type": "n8n-nodes-base.scheduleTrigger",
+            "typeVersion": 1.3,
+            "position": [
+                1680,
+                1808
+            ]
+        },
+        {
+            "parameters": {
+                "url": "={{ $('Workflow Configuration').item.json.freelancerRssUrl }}",
+                "options": {}
+            },
+            "id": "rss-freelancer",
+            "name": "Get Freelancer Jobs RSS",
+            "type": "n8n-nodes-base.rssFeedRead",
+            "typeVersion": 1.2,
+            "position": [
+                2128,
+                1616
+            ]
+        },
+        {
+            "parameters": {
+                "url": "={{ $('Workflow Configuration').item.json.aiNewsRssUrl }}",
+                "options": {}
+            },
+            "id": "rss-news",
+            "name": "Get AI News RSS",
+            "type": "n8n-nodes-base.rssFeedRead",
+            "typeVersion": 1.2,
+            "position": [
+                2128,
+                1808
+            ]
+        },
+        {
+            "parameters": {
+                "assignments": {
+                    "assignments": [
+                        {
+                            "id": "id-1",
+                            "name": "freelancerRssUrl",
+                            "value": "https://rss.app/feeds/24ensHh8sgrvLOmf.xml",
+                            "type": "string"
+                        },
+                        {
+                            "id": "id-2",
+                            "name": "aiNewsRssUrl",
+                            "value": "https://rss.app/feeds/Wc2EImHqPVtDDzws.xml",
+                            "type": "string"
+                        },
+                        {
+                            "id": "id-3",
+                            "name": "BACKEND_API_URL",
+                            "value": "http://localhost:3001/api",
+                            "type": "string"
+                        },
+                        {
+                            "id": "id-4",
+                            "name": "API_KEY",
+                            "value": "13145622acc1f3fe746ea80c345e13ed",
+                            "type": "string"
+                        },
+                        {
+                            "id": "id-5",
+                            "name": "SHEET_ID_USER_PROFILE",
+                            "value": "1bRbe2ZAKLtRjPRPmD0EC9H1BEbnDbYLYI_5FeG6WEKo",
+                            "type": "string"
+                        }
+                    ]
+                },
+                "options": {}
+            },
+            "id": "config",
+            "name": "Workflow Configuration",
+            "type": "n8n-nodes-base.set",
+            "typeVersion": 3.4,
+            "position": [
+                1904,
+                1712
+            ]
+        },
+        {
+            "parameters": {
+                "aggregate": "aggregateAllItemData",
+                "options": {}
+            },
+            "id": "aggregate",
+            "name": "Combine RSS Feeds",
+            "type": "n8n-nodes-base.aggregate",
+            "typeVersion": 1,
+            "position": [
+                2352,
+                1712
+            ]
+        },
+        {
+            "parameters": {
+                "fieldToSplitOut": "data",
+                "options": {}
+            },
+            "id": "split",
+            "name": "Split Out Items",
+            "type": "n8n-nodes-base.splitOut",
+            "typeVersion": 1,
+            "position": [
+                2576,
+                1712
+            ]
+        },
+        {
+            "parameters": {
+                "documentId": {
+                    "__rl": true,
+                    "value": "={{ $('Workflow Configuration').item.json.SHEET_ID_USER_PROFILE }}",
+                    "mode": "id"
+                },
+                "sheetName": {
+                    "__rl": true,
+                    "value": "Sheet2",
+                    "mode": "name"
+                },
+                "options": {}
+            },
+            "id": "get-profile",
+            "name": "Get User Profile Data",
+            "type": "n8n-nodes-base.googleSheets",
+            "typeVersion": 4.7,
+            "position": [
+                3008,
+                1584
+            ],
+            "credentials": {
+                "googleSheetsOAuth2Api": {
+                    "id": "OVqyDCRQ2CYusQiL",
+                    "name": "Google Sheets account"
+                }
+            }
+        },
+        {
+            "parameters": {
+                "mode": "runOnceForEachItem",
+                "jsCode": "// Get the current job data from Split Out Items node\nconst jobData = $input.item.json;\n\n// Get user profile data from Get User Profile Data node\nconst userProfileData = $('Get User Profile Data').all();\n\n// Extract user profile information\nlet userProfile = {};\nif (userProfileData && userProfileData.length > 0) {\n  userProfile = userProfileData[0].json;\n}\n\n// Format job details\nconst jobDetails = {\n  title: jobData.title || '',\n  link: jobData.link || '',\n  contentSnippet: jobData.contentSnippet || '',\n  source: jobData.link && jobData.link.includes('freelancer') ? 'Freelancer Jobs' : 'AI News',\n  publishedDate: jobData.pubDate || ''\n};\n\n// Format user profile\nconst userProfileFormatted = {\n  skills: userProfile.skills || userProfile.Skills || '',\n  experience: userProfile.experience || userProfile.Experience || '',\n  preferences: userProfile.preferences || userProfile.Preferences || ''\n};\n\n// Combine both for AI analysis\nreturn {\n  job: jobDetails,\n  userProfile: userProfileFormatted,\n  matchingContext: `Analyze if this ${jobDetails.source} item is relevant to the user's profile.`\n};"
+            },
+            "id": "prepare-data",
+            "name": "Prepare Job and User Data for AI",
+            "type": "n8n-nodes-base.code",
+            "typeVersion": 2,
+            "position": [
+                3232,
+                1584
+            ]
+        },
+        {
+            "parameters": {
+                "promptType": "define",
+                "text": "={{ JSON.stringify($json) }}",
+                "hasOutputParser": true,
+                "options": {
+                    "systemMessage": "You are an expert job matching AI. Analyze the provided job posting and user profile data to determine if this job is a good match for the user.\n\nConsider:\n1) User's skills and experience match with job requirements\n2) Job type alignment with user preferences\n3) Relevance of the opportunity to user's career goals\n\nProvide a match score from 0-100, a brief explanation of why it matches or doesn't match, and a recommendation (apply, consider, or skip)."
+                }
+            },
+            "id": "ai-matcher",
+            "name": "AI Job Matcher",
+            "type": "@n8n/n8n-nodes-langchain.agent",
+            "typeVersion": 3.1,
+            "position": [
+                3456,
+                1584
+            ]
+        },
+        {
+            "parameters": {
+                "schemaType": "manual",
+                "inputSchema": "{\n\t\"type\": \"object\",\n\t\"properties\": {\n\t\t\"matchScore\": {\n\t\t\t\"type\": \"number\",\n\t\t\t\"description\": \"Match score from 0-100 indicating how well the job matches the user profile\"\n\t\t},\n\t\t\"explanation\": {\n\t\t\t\"type\": \"string\",\n\t\t\t\"description\": \"Brief explanation of why this job matches or does not match the user profile\"\n\t\t},\n\t\t\"recommendation\": {\n\t\t\t\"type\": \"string\",\n\t\t\t\"description\": \"Recommendation: apply, consider, or skip\"\n\t\t},\n\t\t\"keyMatchingSkills\": {\n\t\t\t\"type\": \"string\",\n\t\t\t\"description\": \"Comma-separated list of user skills that match this job\"\n\t\t}\n\t}\n}"
+            },
+            "id": "output-parser",
+            "name": "Structured Output Parser",
+            "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+            "typeVersion": 1.3,
+            "position": [
+                3600,
+                1808
+            ]
+        },
+        {
+            "parameters": {
+                "mode": "runOnceForEachItem",
+                "jsCode": "try {\n  // Get the AI agent output (match results)\n  const aiOutput = $input.item.json;\n\n  // Get the original job data from Split Out Items node\n  const jobData = $('Split Out Items').item.json;\n\n  // Combine job data with AI analysis\n  return {\n    // Original job fields\n    title: jobData.title,\n    link: jobData.link,\n    pubDate: jobData.pubDate,\n    contentSnippet: jobData.contentSnippet,\n    source: jobData.link.includes('freelancer') ? 'Freelancer Jobs' : 'AI News',\n\n    // AI matching results\n    matchScore: aiOutput.matchScore || 0,\n    explanation: aiOutput.explanation || '',\n    recommendation: aiOutput.recommendation || '',\n    keyMatchingSkills: aiOutput.keyMatchingSkills || [],\n\n    // Metadata\n    scrapedAt: new Date().toISOString(),\n    analyzedAt: new Date().toISOString()\n  };\n} catch (error) {\n  return { error: true, message: error.message };\n}"
+            },
+            "id": "process-results",
+            "name": "Process Match Results",
+            "type": "n8n-nodes-base.code",
+            "typeVersion": 2,
+            "position": [
+                3808,
+                1584
+            ]
+        },
+        {
+            "parameters": {
+                "model": "gpt-4o-mini",
+                "options": {}
+            },
+            "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+            "typeVersion": 1.3,
+            "position": [
+                3312,
+                1792
+            ],
+            "id": "openai-model",
+            "name": "OpenAI Chat Model",
+            "credentials": {
+                "openAiApi": {
+                    "id": "fOv7MozD27eR8MX9",
+                    "name": "n8n free OpenAI API credits"
+                }
+            }
+        },
+        {
+            "parameters": {
+                "method": "POST",
+                "url": "={{ $('Workflow Configuration').item.json.BACKEND_API_URL }}/ai-matched-jobs",
+                "sendHeaders": true,
+                "headerParameters": {
+                    "parameters": [
+                        {
+                            "name": "Content-Type",
+                            "value": "application/json"
+                        },
+                        {
+                            "name": "Authorization",
+                            "value": "=Bearer {{ $('Workflow Configuration').item.json.API_KEY }}"
+                        }
+                    ]
+                },
+                "sendBody": true,
+                "specifyBody": "json",
+                "jsonBody": "={{ $json }}",
+                "options": {}
+            },
+            "id": "post-to-backend",
+            "name": "POST to Backend API",
+            "type": "n8n-nodes-base.httpRequest",
+            "typeVersion": 4.3,
+            "position": [
+                4032,
+                1584
+            ]
+        }
+    ],
+    "connections": {
+        "Every Hour": {
+            "main": [
+                [
+                    {
+                        "node": "Workflow Configuration",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Workflow Configuration": {
+            "main": [
+                [
+                    {
+                        "node": "Get Freelancer Jobs RSS",
+                        "type": "main",
+                        "index": 0
+                    },
+                    {
+                        "node": "Get AI News RSS",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Get Freelancer Jobs RSS": {
+            "main": [
+                [
+                    {
+                        "node": "Combine RSS Feeds",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Get AI News RSS": {
+            "main": [
+                [
+                    {
+                        "node": "Combine RSS Feeds",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Combine RSS Feeds": {
+            "main": [
+                [
+                    {
+                        "node": "Split Out Items",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Split Out Items": {
+            "main": [
+                [
+                    {
+                        "node": "Get User Profile Data",
+                        "type": "main",
+                        "index": 0
+                    },
+                    {
+                        "node": "Prepare Job and User Data for AI",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Get User Profile Data": {
+            "main": [
+                [
+                    {
+                        "node": "Prepare Job and User Data for AI",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Prepare Job and User Data for AI": {
+            "main": [
+                [
+                    {
+                        "node": "AI Job Matcher",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Structured Output Parser": {
+            "ai_outputParser": [
+                [
+                    {
+                        "node": "AI Job Matcher",
+                        "type": "ai_outputParser",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "AI Job Matcher": {
+            "main": [
+                [
+                    {
+                        "node": "Process Match Results",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "OpenAI Chat Model": {
+            "ai_languageModel": [
+                [
+                    {
+                        "node": "AI Job Matcher",
+                        "type": "ai_languageModel",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Process Match Results": {
+            "main": [
+                [
+                    {
+                        "node": "POST to Backend API",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        }
+    },
+    "settings": {}
+}

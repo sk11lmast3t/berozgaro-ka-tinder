@@ -1,0 +1,190 @@
+{
+    "name": "Freelancer Jobs and AI News Ingestion with Error Monitoring System",
+    "nodes": [
+        {
+            "parameters": {
+                "rule": {
+                    "interval": [
+                        {
+                            "field": "hours",
+                            "hoursInterval": 6
+                        }
+                    ]
+                }
+            },
+            "id": "trigger-jobs",
+            "name": "Every 6 Hours - Jobs",
+            "type": "n8n-nodes-base.scheduleTrigger",
+            "typeVersion": 1.3,
+            "position": [
+                -2864,
+                2656
+            ]
+        },
+        {
+            "parameters": {
+                "assignments": {
+                    "assignments": [
+                        {
+                            "id": "id-1",
+                            "name": "JOBS_SHEET_ID",
+                            "value": "{{JOBS_SHEET_ID}}",
+                            "type": "string"
+                        },
+                        {
+                            "id": "id-2",
+                            "name": "NEWS_SHEET_ID",
+                            "value": "{{NEWS_SHEET_ID}}",
+                            "type": "string"
+                        },
+                        {
+                            "id": "id-3",
+                            "name": "LOGS_SHEET_ID",
+                            "value": "{{LOGS_SHEET_ID}}",
+                            "type": "string"
+                        },
+                        {
+                            "id": "id-4",
+                            "name": "BACKEND_API_URL",
+                            "value": "{{BACKEND_API_URL}}",
+                            "type": "string"
+                        },
+                        {
+                            "id": "id-5",
+                            "name": "API_KEY",
+                            "value": "{{API_KEY}}",
+                            "type": "string"
+                        }
+                    ]
+                },
+                "options": {}
+            },
+            "id": "config-jobs",
+            "name": "Workflow Configuration",
+            "type": "n8n-nodes-base.set",
+            "typeVersion": 3.4,
+            "position": [
+                -2640,
+                2656
+            ],
+            "notes": "UPDATE THESE VALUES:\n- JOBS_SHEET_ID: 1FTpOmjatZIlD-VR67IvnYCp0dB-KZJ6cUyhUSXBF7F4\n- NEWS_SHEET_ID: 19Gu3xXtWIoOuF9LNTS2Y1HbvHVc0pMYuefOCXKzohQY\n- LOGS_SHEET_ID: 1EBRHhTC_xhcNwis1MILAlG2Aq9RamUdWo64qiLeHu48\n- BACKEND_API_URL: http://localhost:3000/api\n- API_KEY: 13145622acc1f3fe746ea80c345e13ed"
+        },
+        {
+            "parameters": {
+                "url": "https://rss.app/feeds/24ensHh8sgrvLOmf.xml",
+                "options": {}
+            },
+            "id": "scrape-jobs",
+            "name": "Scrape Freelancer.pk",
+            "type": "n8n-nodes-base.httpRequest",
+            "typeVersion": 4.3,
+            "position": [
+                -2192,
+                2656
+            ]
+        },
+        {
+            "parameters": {
+                "method": "POST",
+                "url": "={{ $('Workflow Configuration').item.json.BACKEND_API_URL }}/jobs/import",
+                "sendHeaders": true,
+                "headerParameters": {
+                    "parameters": [
+                        {
+                            "name": "Content-Type",
+                            "value": "application/json"
+                        },
+                        {
+                            "name": "Authorization",
+                            "value": "=Bearer {{ $('Workflow Configuration').item.json.API_KEY }}"
+                        }
+                    ]
+                },
+                "sendBody": true,
+                "specifyBody": "json",
+                "jsonBody": "={{ $json }}",
+                "options": {}
+            },
+            "id": "post-jobs",
+            "name": "POST to Backend API - Jobs",
+            "type": "n8n-nodes-base.httpRequest",
+            "typeVersion": 4.3,
+            "position": [
+                624,
+                2784
+            ]
+        },
+        {
+            "parameters": {
+                "rule": {
+                    "interval": [
+                        {
+                            "field": "hours",
+                            "hoursInterval": 6
+                        }
+                    ]
+                }
+            },
+            "id": "trigger-news",
+            "name": "Every 6 Hours - News",
+            "type": "n8n-nodes-base.scheduleTrigger",
+            "typeVersion": 1.3,
+            "position": [
+                -2864,
+                3312
+            ]
+        },
+        {
+            "parameters": {
+                "url": "https://rss.app/feeds/Wc2EImHqPVtDDzws.xml",
+                "options": {}
+            },
+            "id": "scrape-news",
+            "name": "Scrape AI News Site",
+            "type": "n8n-nodes-base.httpRequest",
+            "typeVersion": 4.3,
+            "position": [
+                -2192,
+                3312
+            ]
+        },
+        {
+            "parameters": {
+                "method": "POST",
+                "url": "={{ $('Workflow Configuration1').item.json.BACKEND_API_URL }}/ai-news/import",
+                "sendHeaders": true,
+                "headerParameters": {
+                    "parameters": [
+                        {
+                            "name": "Content-Type",
+                            "value": "application/json"
+                        },
+                        {
+                            "name": "Authorization",
+                            "value": "=Bearer {{ $('Workflow Configuration1').item.json.API_KEY }}"
+                        }
+                    ]
+                },
+                "sendBody": true,
+                "specifyBody": "json",
+                "jsonBody": "={{ $json }}",
+                "options": {}
+            },
+            "id": "post-news",
+            "name": "POST to Backend API - News",
+            "type": "n8n-nodes-base.httpRequest",
+            "typeVersion": 4.3,
+            "position": [
+                400,
+                3424
+            ]
+        }
+    ],
+    "connections": {},
+    "settings": {},
+    "staticData": null,
+    "_meta_": {
+        "template": true,
+        "instructions": "This is a TEMPLATE workflow. Replace all {{PLACEHOLDER}} values in the 'Workflow Configuration' nodes with your actual credentials. See n8n/README.md for setup instructions."
+    }
+}
